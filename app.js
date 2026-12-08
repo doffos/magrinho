@@ -10,6 +10,7 @@ function aviso(m, err) { const t = $('#toast'); t.textContent = m; t.className =
 async function api(m, u, body, raw) {
   const o = { method: m, headers: {} }; if (body !== undefined) o.body = raw ? body : JSON.stringify(body);
   const r = await fetch(u + (u.includes('?') ? '&' : '?') + 'p=' + encodeURIComponent(S.p), o), j = await r.json().catch(() => ({}));
+  if (r.status === 401) location.href = '/';
   if (!r.ok) throw new Error(j.erro || ('Erro ' + r.status)); return j;
 }
 async function acao(fn) { try { await fn(); } catch (e) { aviso(e.message, true); } }

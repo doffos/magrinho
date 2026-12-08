@@ -245,10 +245,27 @@
     });
     localStorage.setItem('pessoa', b.dados.pessoas[0].id); location.reload();
   }
+  // sincronização cifrada (nuvem.js): lê e grava a base deste navegador sem tocar nos originais guardados (/arq/)
+  window.NuvemAdaptador = {
+    obter: async () => { const dados = {}; for (const k of await chaves()) if (!k.includes('/arq/')) dados[k] = await ler(k); return { formato: FORMATO, exportado: new Date().toISOString(), dados }; },
+    aplicar: async (b) => {
+      if (b.formato !== FORMATO || !b.dados) throw new Error('Base inválida');
+      const db = await abrir(), atuais = await chaves();
+      await new Promise((ok, no) => { // uma transação só: ou entra inteira, ou nada muda
+        const t = db.transaction('kv', 'readwrite'), s = t.objectStore('kv');
+        for (const k of atuais) if (!k.includes('/arq/') && !(k in b.dados)) s.delete(k);
+        for (const [k, v] of Object.entries(b.dados)) s.put(v, k);
+        t.oncomplete = ok; t.onerror = t.onabort = () => no(t.error);
+      });
+      const ps = b.dados.pessoas || [];
+      if (ps.length && !ps.some(x => x.id === localStorage.getItem('pessoa'))) localStorage.setItem('pessoa', ps[0].id);
+      return { ok: true };
+    },
+  };
   window.addEventListener('DOMContentLoaded', () => {
     const d = document.createElement('div');
     d.className = 'row baseweb'; d.style.cssText = 'margin:0;padding:8px 16px;justify-content:flex-end;flex-wrap:wrap';
-    d.innerHTML = '<span class="muted">Dados só neste aparelho.</span><button class="sm" id="bExp">Exportar base</button><button class="sm" id="bImp">Importar base</button><input type="file" id="fImp" accept=".json" hidden>';
+    d.innerHTML = '<span class="muted">Dados neste aparelho; ☁ Sincronizar leva para o repositório privado, cifrado.</span><button class="sm" id="bExp">Exportar base</button><button class="sm" id="bImp">Importar base</button><input type="file" id="fImp" accept=".json" hidden>';
     document.body.prepend(d);
     d.querySelector('#bExp').onclick = () => exportarBase().catch(e => alert(e.message));
     d.querySelector('#bImp').onclick = () => d.querySelector('#fImp').click();
